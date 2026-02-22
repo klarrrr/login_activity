@@ -20,7 +20,7 @@ const Modal = ({isOpen, onClose, children}: modalProps) => {
     if (!isOpen) return null;
 
     return (
-        <div className="absolute w-full h-full backdrop-blur-2xl left-0 top-0 flex flex-col justify-center items-center" onClick={onClose}>
+        <div className="absolute w-full h-full backdrop-blur-2xl left-0 top-0 flex flex-col justify-center items-center animate-fadeIn">
             <div className="bg-black opacity-50 w-full h-full absolute -z-10"></div> 
             <div className="bg-white p-8 rounded-2xl flex flex-col gap-4">
             {children}

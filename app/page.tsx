@@ -4,6 +4,8 @@ import { Jockey_One } from "next/font/google";
 import Image from "next/image";
 import { useState } from "react";
 import Modal from "./components/Modal";
+import { useRouter } from 'next/navigation';
+import { is } from "zod/locales";
 
 
 const jockey_one = Jockey_One({
@@ -11,43 +13,89 @@ const jockey_one = Jockey_One({
   weight: '400'
 });
 
+type Step = "LOGIN" | "OTP";
+
 export default function Home() {
   const [email, setEmail] = useState("");
+  const [Upass, setUPass] = useState("");
   const [otp, setOtp] = useState("");
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState<Step>("LOGIN");
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState(0);
-  const logoSize : number = 50;
+  const logoSize = 50;
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalMsg, setModalMsg] = useState("");
+  const [modalBtnEvent, setmodalBtnEvent] = useState<()=>void>(()=>{});
+  const router = useRouter();
+  const goToDashboard = () => {
+    router.push(`/user?email=${encodeURIComponent(email)}`);
+  };
+  const [isDisabled, setIsDisabled] = useState(false);
 
   const sendOtp = async () => {
+    setIsDisabled(true);
     try {
       const res = await fetch("/api/generate-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email })
+        body: JSON.stringify({ email, Upass })
       });
-      const data = await res.json();
+      let data;
+      try {
+        data = await res.json();
+      } catch {
+        data = { error: "Unexpected server error" };
+      }
+      console.log(data);
       setMessage(data.message || data.error);
-      console.log("STATUS: " + data.status)
-      setStatus(data.status || 0);
-      if (res.ok) setStep(2);
+      console.log("STATUS: " + data.status);
+      setStatus(data.status);
+      if (res.ok) {
+        // Set button to close modal when clicked
+        setmodalBtnEvent(() => () => setIsModalOpen(false))
+        // Set body message of modal
+        setModalMsg("A Random OTP has been sent to your provided email, please check and confirm.");
+        // Open the modal
+        setIsModalOpen(true);
+
+        // Hide the Email and Pass
+        // Go to OTP Input Box
+        setStep("OTP");
+      }
     } catch (err) {
       console.log(err);
+    } finally {
+      setIsDisabled(false)
     }
   };
 
   const verifyOtp = async () => {
+    setIsDisabled(true);
     try {
       const res = await fetch("/api/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, otp })
       });
-      const data = await res.json();
+      let data;
+      try {
+        data = await res.json();
+      } catch {
+        data = { error: "Unexpected server error" };
+      }
       setMessage(data.message || data.error);
+      setStatus(data.status);
+      if(res.ok){
+        // After verifying bring up modal with new message
+        setModalMsg("OTP Verified - Redirecting to Dashboard");
+        setIsModalOpen(true);
+        // set modal btn event to redirect to login page
+        setmodalBtnEvent(() => goToDashboard);
+      }
     } catch (err) {
       setMessage("Error verifying OTP");
+    }finally{
+      setIsDisabled(false);
     }
   };
 
@@ -107,46 +155,79 @@ export default function Home() {
             {/* Email */}
 
             {
-              step === 1 && (
+              step === "LOGIN" && (
                 <>
+
+                  {/* Email Input */}
+
                   <div className="flex flex-col gap-2">
                     <p className="font-medium">Email</p>
                     <input type="email" value={email} onChange={(e)=>setEmail(e.target.value)} className="border-2 rounded-lg border-gray-200 p-4 w-full transition ease-in-out duration-300 hover:scale-101 outline-0" placeholder="Input your email"/>
                   </div>
-                            {/* Button */}
 
-          <button type="button" className="bg-black text-white font-semibold text-center p-4 rounded-4xl w-full transition ease-in-out duration-300 hover:scale-101 hover:shadow-lg hover:cursor-pointer" onClick={sendOtp}>Login</button>
+                  {/* Password Input */}
+
+                  <div className="flex flex-col gap-2">
+                    <p className="font-medium">Password</p>
+                    <input type="password" value={Upass} onChange={(e)=>setUPass(e.target.value)} className="border-2 rounded-lg border-gray-200 p-4 w-full transition ease-in-out duration-300 hover:scale-101 outline-0" placeholder="Input your password" onKeyDown={(e) => {if(e.key === "Enter"){sendOtp();}}}/>
+                  </div>
+
+                  {/* Button */}
+
+                  <button disabled={isDisabled} type="button" className={`bg-black text-white font-semibold text-center p-4 rounded-4xl w-full transition ease-in-out duration-300 hover:scale-101 hover:shadow-lg hover:cursor-pointer" 
+                disabled:bg-gray-300
+                disabled:text-gray-500
+                  disabled:cursor-not-allowed
+                  disabled:hover:scale-100
+                  disabled:hover:shadow-none
+                  disabled:opacity-60`} onClick={sendOtp}>Login</button>
+
+                  {/* Continue with - p */}
+
+                  <div className="flex flex-row items-center">
+                    <div className="h-[0.50px] bg-gray-300 w-full"></div>
+                    <p className="text-gray-500 text-sm text-center w-full">Or continue with:</p>
+                    <div className="h-[0.50px] bg-gray-300 w-full"></div>
+                  </div>
+
+                  {/* Continue with Google BTN */}
+
+                  <button type="button" className="bg-white text-[#171717] font-semibold text-center p-4 rounded-4xl w-full transition ease-in-out duration-300 hover:scale-101 hover:shadow-lg hover:cursor-pointer border-2 border-gray-200 flex flex-row justify-center items-center gap-4">
+                    <Image src={'/google_logo.webp'} width={30} height={30} alt="Google Logo" /> Continue with Google
+                  </button>
                 </>
             )}
             {
-              step === 2 && (
+              step === "OTP" && (
                 <>
+
+                  {/* Input OTP Here */}
+
                   <div className="flex flex-col gap-2">
                     <p className="font-medium">OTP</p>
-                    <input type="text" name="otp" id="" value={otp} onChange={(e) => setOtp(e.target.value)} className="border-2 rounded-lg border-gray-200 p-4 w-full transition ease-in-out duration-300 hover:scale-101 outline-0" placeholder="Input the OTP"/>
+                    <input type="text" name="otp" id="" value={otp} onChange={(e) => setOtp(e.target.value)} className="border-2 rounded-lg border-gray-200 p-4 w-full transition ease-in-out duration-300 hover:scale-101 outline-0" placeholder="Input the OTP" maxLength={10}/>
                   </div>
-                  <button type="button" className="bg-black text-white font-semibold text-center p-4 rounded-4xl w-full transition ease-in-out duration-300 hover:scale-101 hover:shadow-lg hover:cursor-pointer" onClick={verifyOtp}>Verify OTP</button>
+
+                  {/* Verify OTP Button */}
+
+                  <button disabled={isDisabled} type="button" className="bg-black text-white font-semibold text-center p-4 rounded-4xl w-full transition ease-in-out duration-300 hover:scale-101 hover:shadow-lg hover:cursor-pointer
+                  disabled:bg-gray-300
+                 disabled:text-gray-500
+                  disabled:cursor-not-allowed
+                  disabled:hover:scale-100
+                  disabled:hover:shadow-none
+                  disabled:opacity-60
+                  " onClick={verifyOtp}>Verify OTP</button>
                 </>
               )
             }
-
-            <p className={`${status === 200 ? 'text-green-400' : 'text-red-500'}`}>{message}</p>
            
+           <p className={`${status === 200 ? 'text-green-400' : 'text-red-500'} text-center`}>{message}</p>
           </div>
-
-          <div className="flex flex-row items-center">
-            <div className="h-[0.50px] bg-gray-300 w-full"></div>
-            <p className="text-gray-500 text-sm text-center w-full">Or continue with:</p>
-            <div className="h-[0.50px] bg-gray-300 w-full"></div>
-          </div>
-
-          <button type="button" className="bg-white text-[#171717] font-semibold text-center p-4 rounded-4xl w-full transition ease-in-out duration-300 hover:scale-101 hover:shadow-lg hover:cursor-pointer border-2 border-gray-200 flex flex-row justify-center items-center gap-4">
-            <Image src={'/google_logo.webp'} width={30} height={30} alt="Google Logo" /> Continue with Google
-          </button>
           
-          <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}>
+          <Modal isOpen={isModalOpen} onClose={modalBtnEvent}>
             <h2 className="text-xl font-semibold">Notice:</h2>
-            <p className="m-4 w-100">A Random OTP has been sent to your provided email, please check and confirm.</p>
+            <p className="m-4 w-100">{modalMsg}</p>
           </Modal>
           
         </div>
